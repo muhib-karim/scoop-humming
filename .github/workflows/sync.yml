@@ -1,0 +1,64 @@
+name: sync
+
+# Keeps bucket/humming.json on the latest final Humming release. The publishing repo cannot dispatch into
+# this bucket without a cross-repo token, so this sync runs hourly and on demand instead.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Update the manifest from the latest Humming release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, pathlib, re, urllib.request
+
+          request = urllib.request.Request(
+              "https://api.github.com/repos/muhib-karim/humming-keyboard/releases/latest",
+              headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                       "Accept": "application/vnd.github+json"})
+          release = json.load(urllib.request.urlopen(request))
+          if release.get("draft") or release.get("prerelease"):
+              raise SystemExit("latest Humming release is not final")
+          version = release["tag_name"].removeprefix("v")
+          if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+              raise SystemExit("unexpected Humming tag: " + release["tag_name"])
+          name = f"Humming_{version}_x64-setup.exe"
+          asset = next((a for a in release["assets"] if a["name"] == name), None)
+          if asset is None or not str(asset.get("digest", "")).startswith("sha256:"):
+              raise SystemExit("release has no " + name + " with a sha256 digest")
+          sha = asset["digest"].split(":", 1)[1]
+          path = pathlib.Path("bucket/humming.json")
+          manifest = json.loads(path.read_text())
+          manifest["version"] = version
+          manifest["architecture"]["64bit"]["url"] = (
+              f"https://github.com/muhib-karim/humming-keyboard/releases/download/v{version}/"
+              f"Humming_{version}_x64-setup.exe#/dl.7z")
+          manifest["architecture"]["64bit"]["hash"] = sha
+          path.write_text(json.dumps(manifest, indent=4, ensure_ascii=False) + "\n")
+          print(f"manifest -> {version}")
+          PY
+      - name: Validate and commit
+        run: |
+          set -euo pipefail
+          python3 -c "import json; json.load(open('bucket/humming.json'))"
+          if git diff --quiet; then echo "manifest already matches the latest release"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bucket/humming.json
+          git commit -m "chore: sync manifest with the latest Humming release"
+          git push
