@@ -1,12 +1,12 @@
 {
-    "version": "4.0.0",
+    "version": "4.1.0",
     "description": "Offline voice typing for your phone and desktop.",
     "homepage": "https://muhib-karim.github.io/humming-keyboard/",
     "license": "Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/muhib-karim/humming-keyboard/releases/download/v4.0.0/Humming_4.0.0_x64-setup.exe#/dl.7z",
-            "hash": "922c0962219b20ff8284ab613b691dc1d8582705f6c7ebf0c0338c36f142e917"
+            "url": "https://github.com/muhib-karim/humming-keyboard/releases/download/v4.1.0/Humming_4.1.0_x64-setup.exe#/dl.7z",
+            "hash": "1990ec8725bce41966c910b76f476c7b2076505e2db266b66671795bae060129"
         }
     },
     "post_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\Uninstall*.exe\" -Force -Recurse -ErrorAction Ignore",
